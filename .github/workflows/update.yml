@@ -1,0 +1,44 @@
+name: Cap nhat so lieu ads
+on:
+  schedule:
+    - cron: "15 */2 * * *"   # mỗi 2 giờ
+  workflow_dispatch: {}       # bấm chạy tay trong tab Actions
+  push:
+    branches: [main]
+    paths: ["config/**", "site/index.html", "scripts/**"]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install cryptography==43.0.3
+      - name: Lay so lieu Meta + sheet khach, ma hoa
+        env:
+          META_TOKEN: ${{ secrets.META_TOKEN }}
+          WEB_PASSWORD: ${{ secrets.WEB_PASSWORD }}
+          DATA_KEY: ${{ secrets.DATA_KEY }}
+          SHEET_API_URL: ${{ secrets.SHEET_API_URL }}
+          SHEET_API_KEY: ${{ secrets.SHEET_API_KEY }}
+          LEADS_CSV_URL: ${{ secrets.LEADS_CSV_URL }}
+          PLAN_JSON: ${{ secrets.PLAN_JSON }}
+          VIDEOS_JSON: ${{ secrets.VIDEOS_JSON }}
+          META_ACCOUNT_IDS: ${{ vars.META_ACCOUNT_IDS }}
+        run: |
+          cd scripts
+          if [ -z "$META_TOKEN" ] || [ -z "$WEB_PASSWORD" ] || [ -z "$DATA_KEY" ]; then
+            echo "Chua du Secrets (META_TOKEN, WEB_PASSWORD, DATA_KEY) -> tam dung so lieu MAU"
+            python make_demo.py
+          else
+            python build_data.py
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - uses: actions/deploy-pages@v4
