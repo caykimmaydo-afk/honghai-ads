@@ -11,7 +11,7 @@ Làm lần lượt. Kẹt bước nào thì mở Claude Code trong thư mục n�
    - Triển khai → Tùy chọn triển khai mới → Ứng dụng web → Thực thi: **Tôi** → Ai có quyền: **Bất kỳ ai** → Triển khai → cho phép → copy **URL ứng dụng web**.
    - Sheet KHÔNG cần công bố lên web, không cần chia sẻ cho ai.
    - **Ngân sách tuần**: dùng luôn Google Sheet ngân sách chị đang có (mỗi tuần một khối “TUẦN : 30/11 - 6/12” … “THỰC TẾ CHẠY”), dán Apps Script vào CHÍNH sheet đó. Script tự tạo thêm trang `Khách hàng`, không đụng trang ngân sách. Chưa có sheet thì nhập `templates/ngan-sach-mau.csv`.
-   - Trong ô Tên camp, xuống dòng ghi **ID camp** (dãy số trong Ads Manager) hoặc mã video (V06, CD10) để web khớp đúng camp. Web tự điền dòng THỰC TẾ CHẠY mỗi 2 giờ.
+   - Web đọc trang **ĐO LƯỜNG BUDGET** (đổi tên trang thì sửa dòng `BUDGET_SHEET` trong Apps Script). Tên camp trong sheet phải giống tên camp trên Meta; muốn chắc hơn thì xuống dòng trong ô Tên camp dán ID camp. Web tự điền dòng THỰC TẾ CHẠY mỗi 2 giờ.
 5. **Dán bí mật vào GitHub** (không dán vào chat): repo → Settings → Secrets and variables → Actions → New repository secret:
    - `META_TOKEN` = mã ở bước 3
    - `WEB_PASSWORD` = mật khẩu chủ trang (đăng nhập: để trống tên hoặc gõ `admin`)
@@ -25,8 +25,8 @@ Làm lần lượt. Kẹt bước nào thì mở Claude Code trong thư mục n�
    - Bạn đăng nhập → tab **Người xem** → dán mã → tick quyền (tài khoản QC nào, có xem khách hàng không, **Người điền** = được nhập & cập nhật khách, có được ra lệnh camp không) → **Duyệt**.
    - Bấm **Copy danh sách** → **Mở GitHub** → xoá nội dung cũ của `config/viewers.json`, dán vào → **Commit changes**. Khoảng 2 phút sau họ đăng nhập được.
 
-## Đặt tên quảng cáo (bắt buộc)
-Mỗi quảng cáo trên Meta đặt tên **bắt đầu bằng mã video**, ví dụ `V06 | 50 mẫu thử | Tin nhắn`. Mã video xem trong `config/videos.json` (V06 = 50 mẫu thử, V07 = 3 lỗi túi bầu, V08 = giá mỗi cái túi, V09 = cao su bầu ươm, V10 = xưởng Củ Chi). Không có mã thì web không biết quảng cáo thuộc video nào.
+## Đặt tên camp (bắt buộc)
+Đặt tên camp trên Meta **giống hệt** tên trong trang ĐO LƯỜNG BUDGET, ví dụ `HH_V1_MESS_GIA-MOI-CAI-TUI`. Web lấy mã video từ phần `_V1_` (V1 = giá mỗi cái túi, V2 = 3 lỗi túi bầu, V3 = 50 mẫu thử, V4 = xưởng Củ Chi, V5 = cao su bầu ươm) và khớp ngân sách theo tên camp. Sale ghi cùng mã (V1…V5) vào cột “Mã video” khi nhập khách.
 
 ## Sửa ngân sách hoặc thêm video mới
 **Ngân sách hằng tuần: sửa thẳng trong Google Sheet** (bước 4) – web tự đọc lại. Mục tiêu (giá/SĐT, tỷ lệ chốt) và danh mục + nhận xét video nằm trong Secrets `PLAN_JSON`, `VIDEOS_JSON`. Muốn sửa 2 cái này: mở Claude, gửi file `config/plan.json` / `config/videos.json` trong bản zip, nói cần đổi gì – Claude sửa và cài lại Secret. Hoặc tự dán nội dung mới vào Secret đó (Settings → Secrets and variables → Actions → bấm vào tên → Update).

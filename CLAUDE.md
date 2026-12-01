@@ -24,7 +24,7 @@ Người dùng không rành code: giải thích tiếng Việt đơn giản, m�
 - `.github/workflows/update.yml` – chạy mỗi 2 giờ và khi sửa config, build và deploy Pages. `site/data/` không commit.
 
 ## Quy ước
-- Tên quảng cáo trên Meta phải BẮT ĐẦU bằng mã video: `V01 | ...`. Không có mã → gom vào "KHAC".
+- Tên camp trên Meta theo chuẩn chủ xưởng: `HH_V1_MESS_...` → mã video V1 (lấy từ tên QC hoặc tên camp). Kiểu cũ `V06 | ...` vẫn nhận. Không có mã → "KHAC". Sheet thật: Google Sheet “[HỒNG HẢI PE_NgocNH] Quản lý Nội dung Social” (id 1SJIcdDkoaeGe7qP-UV0Fh-MMiRnhTTloRQEZbtaNW4I), trang `ĐO LƯỜNG BUDGET`.
 - Sheet khách: cột theo `templates/khach-hang-mau.csv`. Trạng thái chỉ dùng: Mới, Đã gọi, Gửi mẫu, Báo giá, Chốt, Rớt.
 - Secrets: META_TOKEN, WEB_PASSWORD, DATA_KEY, PLAN_JSON, VIDEOS_JSON, SHEET_API_URL, SHEET_API_KEY (LEADS_CSV_URL tuỳ chọn). Variables tuỳ chọn: META_ACCOUNT_IDS, DAYS.
 - Repo: caykimmaydo-afk/honghai-ads. Web: https://caykimmaydo-afk.github.io/honghai-ads/
