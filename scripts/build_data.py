@@ -51,9 +51,13 @@ def first(lst):
     return float(lst[0]["value"]) if lst else 0.0
 
 
-def video_code(name):
-    m = re.match(r"\s*([VM]\d{2})\b", name or "", re.I)
-    return m.group(1).upper() if m else "KHAC"
+def video_code(*names):
+    """Mã video từ tên QC hoặc tên camp: 'V06 | ...' hoặc 'HH_V1_MESS_...' -> V06 / V1."""
+    for name in names:
+        m = re.match(r"\s*([VM]\d{2})\b", name or "", re.I) or re.search(r"(?:^|[_\s|])(V\d{1,2})(?=[_\s|]|$)", name or "", re.I)
+        if m:
+            return m.group(1).upper()
+    return "KHAC"
 
 
 def fetch_account(acc, token, days):
@@ -70,7 +74,7 @@ def fetch_account(acc, token, days):
                                        "time_range": json.dumps({"since": since, "until": dt.date.today().isoformat()})}, token):
         a = r.get("actions")
         rows.append({
-            "d": r["date_start"], "cid": r.get("campaign_id"), "ad": r.get("ad_name", ""), "vid": video_code(r.get("ad_name")),
+            "d": r["date_start"], "cid": r.get("campaign_id"), "ad": r.get("ad_name", ""), "vid": video_code(r.get("ad_name"), r.get("campaign_name")),
             "spend": round(float(r.get("spend", 0))), "imp": int(r.get("impressions", 0)), "reach": int(r.get("reach", 0)),
             "clk": int(r.get("inline_link_clicks", 0) or 0), "msg": int(asum(a, MSG)), "lead": int(asum(a, LEAD)),
             "eng": int(asum(a, {"post_engagement"})), "v3s": int(asum(a, {"video_view"})),
@@ -198,12 +202,13 @@ def attach_budget(weeks, camps, rows, today=None):
               "sheet": w.get("sheet"), "actRow": w.get("actRow"), "actCol": w.get("actCol"), "dayCols": w.get("dayCols")}
         seen = set()
         for b in w.get("rows", []):
-            code = b.get("code") or (re.match(r"\s*([A-Za-z]{1,3}\d{1,3})\b", b["name"]) or [None, ""])[1].upper()
+            code = b.get("code") or (re.match(r"\s*([A-Za-z]{1,3}\d{1,3})\b", b["name"]) or re.search(r"(?:^|_)(V\d{1,2})(?=_|$)", b["name"]) or [None, ""])[1].upper()
             cids = []
             if b.get("id") and any(c["id"] == b["id"] for c in camps):
                 cids, how = [b["id"]], "ID camp"
             elif code:
-                cids = [c["id"] for c in camps if re.match(r"\s*" + re.escape(code) + r"\b", c["name"], re.I)] or sorted(vid_cids.get(code, []))
+                cids = [c["id"] for c in camps if _norm(c["name"]) == _norm(b["name"])] or \
+                       [c["id"] for c in camps if re.search(r"(?:^|[_\s|])" + re.escape(code) + r"(?=[_\s|]|$)", c["name"], re.I)] or sorted(vid_cids.get(code, []))
                 how = "mã " + code
             if not cids:
                 n = _norm(b["name"])

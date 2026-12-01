@@ -18,6 +18,7 @@ const FIELD = { id: 'ID', date: 'Ngày nhận', name: 'Tên khách', phone: 'SĐ
   region: 'Khu vực', pain: 'Vấn đề khách', status: 'Trạng thái', revenue: 'Doanh thu', reason: 'Lý do rớt',
   note: 'Ghi chú', by: 'Người nhập', at: 'Cập nhật lúc' };
 const TZ = 'Asia/Ho_Chi_Minh';
+const BUDGET_SHEET = 'ĐO LƯỜNG BUDGET'; // trang ngân sách tuần; không có thì dò mọi trang
 
 function sheet_() {
   const ss = SpreadsheetApp.getActive();
@@ -53,7 +54,8 @@ const first_ = row => String(row.find(x => String(x).trim()) || '').trim();
 
 function readBudget_() {
   const out = [];
-  SpreadsheetApp.getActive().getSheets().forEach(sh => {
+  const ss = SpreadsheetApp.getActive(), only = ss.getSheetByName(BUDGET_SHEET);
+  (only ? [only] : ss.getSheets()).forEach(sh => {
     if (sh.getName() === SHEET) return;
     const v = sh.getDataRange().getDisplayValues();
     for (let i = 0; i < v.length; i++) {
