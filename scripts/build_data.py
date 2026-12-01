@@ -155,6 +155,95 @@ def fetch_leads(url, api=None, key=None):
     return out
 
 
+# ---------------- Ngân sách tuần (Google Sheet, mẫu "TUẦN : 30/11 - 6/12") ----------------
+def _norm(x):
+    import unicodedata
+    x = unicodedata.normalize("NFD", str(x or "").lower().replace("đ", "d"))
+    return re.sub(r"\s+", " ", "".join(c for c in x if unicodedata.category(c) != "Mn")).strip()
+
+
+def week_monday(title, today=None):
+    """'TUẦN : 10/9 - 13/9' -> thứ 2 của tuần chứa ngày đầu. Năm lấy năm gần hôm nay nhất."""
+    today = today or dt.date.today()
+    m = re.search(r"(\d{1,2})\s*/\s*(\d{1,2})(?:\s*/\s*(\d{2,4}))?", title or "")
+    if not m:
+        return None
+    d, mo, y = int(m.group(1)), int(m.group(2)), m.group(3)
+    try:
+        if y:
+            day = dt.date(int(y) + (2000 if len(y) == 2 else 0), mo, d)
+        else:
+            day = min((dt.date(yy, mo, d) for yy in (today.year - 1, today.year, today.year + 1)), key=lambda x: abs((x - today).days))
+    except ValueError:
+        return None
+    return day - dt.timedelta(days=day.weekday())
+
+
+def attach_budget(weeks, camps, rows, today=None):
+    """Khớp từng dòng ngân sách với camp trên Meta (ID camp > mã CD10/V06 > tên), tính chi thật từng ngày."""
+    by_cid = {}
+    for r in rows:
+        by_cid.setdefault(r["cid"], {}).setdefault(r["d"], 0)
+        by_cid[r["cid"]][r["d"]] += r["spend"]
+    vid_cids = {}
+    for r in rows:
+        vid_cids.setdefault(r["vid"], set()).add(r["cid"])
+    out = []
+    for w in weeks:
+        mon = week_monday(w.get("title"), today)
+        if not mon:
+            continue
+        days = [(mon + dt.timedelta(days=i)).isoformat() for i in range(7)]
+        wk = {"title": w["title"], "mon": days[0], "days": days, "rows": [], "actual": [0] * 7,
+              "sheet": w.get("sheet"), "actRow": w.get("actRow"), "actCol": w.get("actCol"), "dayCols": w.get("dayCols")}
+        seen = set()
+        for b in w.get("rows", []):
+            code = b.get("code") or (re.match(r"\s*([A-Za-z]{1,3}\d{1,3})\b", b["name"]) or [None, ""])[1].upper()
+            cids = []
+            if b.get("id") and any(c["id"] == b["id"] for c in camps):
+                cids, how = [b["id"]], "ID camp"
+            elif code:
+                cids = [c["id"] for c in camps if re.match(r"\s*" + re.escape(code) + r"\b", c["name"], re.I)] or sorted(vid_cids.get(code, []))
+                how = "mã " + code
+            if not cids:
+                n = _norm(b["name"])
+                cids = [c["id"] for c in camps if n and (n in _norm(c["name"]) or _norm(c["name"]) in n)]
+                how = "tên camp"
+            act = [sum(by_cid.get(c, {}).get(d, 0) for c in cids) for d in days]
+            for c in cids:
+                if c not in seen:
+                    seen.add(c)
+                    wk["actual"] = [x + by_cid.get(c, {}).get(d, 0) for x, d in zip(wk["actual"], days)]
+            wk["rows"].append({**{k: b.get(k, "") for k in ("name", "id", "link", "dang", "hinhthuc", "status")}, "code": code,
+                               "plan": b.get("days", [0] * 7), "notes": b.get("notes", [""] * 7), "cids": cids,
+                               "match": how if cids else "", "actual": act})
+        out.append(wk)
+    return sorted(out, key=lambda x: x["mon"], reverse=True)
+
+
+def sync_budget(api, key, index, data):
+    """Đọc ngân sách tuần từ Sheet, khớp với Meta, ghi lại dòng THỰC TẾ CHẠY cho các tuần đã bắt đầu."""
+    if not (api and key):
+        return []
+    j = get(api + ("&" if "?" in api else "?") + urllib.parse.urlencode({"key": key, "type": "budget"}))
+    if "error" in j:
+        print("Không đọc được ngân sách:", j["error"])
+        return []
+    camps = [c for d in data.values() for c in d["camps"]]
+    rows = [r for d in data.values() for r in d["rows"]]
+    weeks = attach_budget(j.get("weeks", []), camps, rows)
+    today = dt.date.today().isoformat()
+    upd = [{"sheet": w["sheet"], "actRow": w["actRow"], "actCol": w["actCol"], "dayCols": w["dayCols"],
+            "total": sum(w["actual"]), "days": w["actual"]} for w in weeks if w["mon"] <= today and w.get("actRow")]
+    if upd:
+        req = urllib.request.Request(api, data=json.dumps({"key": key, "action": "actual", "weeks": upd}).encode(), method="POST")
+        try:
+            urllib.request.urlopen(req, timeout=60).read()
+        except Exception as e:
+            print("Không ghi được THỰC TẾ CHẠY:", e)
+    return weeks
+
+
 # ---------------- Ghi file đã mã hoá ----------------
 SECRET_CFG = {"videos.json": "VIDEOS_JSON", "plan.json": "PLAN_JSON"}
 
@@ -194,7 +283,8 @@ def main():
         sys.exit("Thiếu META_TOKEN, WEB_PASSWORD hoặc DATA_KEY trong Secrets.")
     index, data = fetch_meta(token, int(os.environ.get("DAYS") or 120))
     api, key = os.environ.get("SHEET_API_URL"), os.environ.get("SHEET_API_KEY")
-    crm = {"leads": fetch_leads(os.environ.get("LEADS_CSV_URL"), api, key), "videos": cfg("videos.json")["videos"], "plan": cfg("plan.json")}
+    crm = {"leads": fetch_leads(os.environ.get("LEADS_CSV_URL"), api, key), "videos": cfg("videos.json")["videos"], "plan": cfg("plan.json"),
+           "budget": sync_budget(api, key, index, data)}
     now = dt.datetime.now(VN).strftime("%H:%M %d/%m/%Y")
     publish(index, data, crm, pw, master.encode(), now, fill={"url": api, "key": key} if api and key else None)
     print(f"OK {now}: {len(data)} tài khoản, {sum(len(d['rows']) for d in data.values())} dòng, {len(crm['leads'])} khách")

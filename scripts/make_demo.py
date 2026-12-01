@@ -2,7 +2,7 @@
 Đăng nhập chủ trang: để trống tên, mật khẩu honghai-demo
 Người điền mẫu: sale / sale12345 (xem tài khoản Túi bầu + khách hàng, được nhập khách, không ra lệnh)"""
 import json, os, random, datetime as dt
-from build_data import cfg, publish, OUT
+from build_data import cfg, publish, OUT, attach_budget
 from crypto_util import part_key, pw_key, seal_json, seal, uid_of, b64
 
 random.seed(7)
@@ -78,7 +78,19 @@ def main():
             c["last"] = max((r["d"] for r in rs if r["cid"] == c["id"] and r["spend"]), default="")
     index = {"bms": {"bm_1": "Hồng Hải PE"}, "accounts": [{"id": A1, "name": "Hồng Hải – Túi bầu ươm", "bm": "bm_1", "cur": "VND"},
              {"id": A2, "name": "Hồng Hải – Đại lý & thương hiệu", "bm": "bm_1", "cur": "VND"}], "pages": {P1: "Túi Bầu Ươm Hồng Hải", P2: "Hồng Hải PE Official"}}
-    crm = {"leads": leads, "videos": videos, "plan": SAMPLE_PLAN}
+    # Ngân sách tuần mẫu, đúng khuôn bảng Google Sheet của chủ xưởng
+    names = {c["id"]: c["name"] for c in camps}
+    wk1 = {"title": "TUẦN : 23/11 - 29/11", "sheet": "Ngân sách", "rows": [
+        {"name": names["c_V01"].split(" | ")[2], "id": "c_V01", "dang": "Video", "hinhthuc": "Tin nhắn", "status": "Đang chạy", "days": [550000] * 7},
+        {"name": "V02 | Gọi tên vườn cao su", "dang": "Video", "hinhthuc": "Tin nhắn", "status": "Đang chạy", "days": [330000] * 7},
+        {"name": "V04 | Úng rễ", "dang": "Video", "hinhthuc": "Tin nhắn", "status": "Đang chạy", "days": [200000] * 7},
+        {"name": "V05 | Rẻ hơn 2k/kg", "dang": "Video", "hinhthuc": "Tin nhắn", "status": "Tắt", "days": [0] * 7, "notes": ["Tắt hôm 24/11"] + [""] * 6},
+        {"name": "Tuyển đại lý vật tư", "dang": "Video", "hinhthuc": "Form", "status": "Đang chạy", "days": [250000] * 7}]}
+    wk2 = {"title": "TUẦN : 30/11 - 6/12", "sheet": "Ngân sách", "rows": [
+        {"name": "V06 | Thử 50 mẫu 0 đồng", "dang": "Video", "hinhthuc": "Tin nhắn", "status": "Đang chạy", "days": [0, 0, 150000, 150000, 150000, 150000, 0]},
+        {"name": "V07 | 3 lỗi túi bầu", "dang": "Video", "hinhthuc": "Tin nhắn", "status": "Đang chạy", "days": [0, 0, 150000, 150000, 150000, 150000, 0]}]}
+    budget = attach_budget([wk1, wk2], camps + camps2, rows + rows2, TODAY)
+    crm = {"leads": leads, "videos": videos, "plan": SAMPLE_PLAN, "budget": budget}
     publish(index, {A1: {"camps": camps, "rows": rows}, A2: {"camps": camps2, "rows": rows2}}, crm, "honghai-demo", MASTER, "16:00 01/12/2026", demo=True, fill={"url": "demo", "key": "demo"})
     # người xem mẫu, tạo đúng như web làm khi chủ trang bấm Duyệt
     K = lambda x: part_key(MASTER, x)

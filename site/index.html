@@ -208,8 +208,11 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   </section>
 
   <section id="v-ngan-sach" class="view" hidden>
-    <div class="row"><h1 id="nsTitle" class="sp"></h1><label class="small muted">Đợt <select id="nsDot" aria-label="Chọn đợt ngân sách"></select></label></div><p class="muted" id="nsSub"></p><div class="kpis" id="nsKpi"></div>
-    <div class="card"><h3>Kế hoạch theo video trong đợt</h3><div class="scroll"><table class="stack" id="nsTable"></table></div><p class="muted small">Kế hoạch sửa trong file budget hoặc <code>config/plan.json</code>. Đã chi lấy theo mã video ở đầu tên quảng cáo. Cột “Gợi ý” lấy từ chấm điểm ở tab Video.</p></div>
+    <div class="row"><h1 id="nsTitle" class="sp"></h1><label class="small muted"><span id="nsDotL">Đợt</span> <select id="nsDot" aria-label="Chọn tuần hoặc đợt ngân sách"></select></label></div><p class="muted" id="nsSub"></p><div class="kpis" id="nsKpi"></div>
+    <div id="nsAlert"></div>
+    <div class="card"><h3 id="nsTblT">Kế hoạch theo video trong đợt</h3><div class="scroll"><table id="nsTable"></table></div><p class="muted small" id="nsNote"></p></div>
+    <div class="card"><h3>Lên ngân sách ở đâu?</h3><p class="small">Chị lên ngân sách trong <b>Google Sheet</b>, đúng mẫu bảng tuần đang dùng: mỗi tuần một khối bắt đầu bằng dòng <b>“TUẦN : 30/11 - 6/12”</b>, rồi dòng tiêu đề (Tên Camp, Nội dung, Link, Dạng, Hình thức, Tổng chi phí, Thứ 2 … CN), các dòng camp, dòng TỔNG và dòng <b>THỰC TẾ CHẠY</b>.</p>
+      <ul class="small"><li>Trong ô Tên camp, xuống dòng ghi <b>ID camp</b> (dãy số dài trong Ads Manager) hoặc mã video (<b>V06</b>, <b>CD10</b>) để web khớp đúng camp.</li><li>Gõ tiền vào ô ngày: <b>150.000 đ</b>, <b>150000</b> hoặc <b>150k</b>. Chữ như “Tắt hôm 13/9” được giữ làm ghi chú.</li><li>Web đọc lại Sheet mỗi 2 giờ, so với số chi thật trên Meta và <b>tự điền dòng THỰC TẾ CHẠY</b> trong Sheet.</li></ul></div>
   </section>
 
   <section id="v-camp" class="view" hidden>
@@ -520,7 +523,27 @@ function list(){const q=norm($('#q').value),s=$('#fst').value,v=$('#fvid').value
 
 // ================= NGÂN SÁCH =================
 function curDot(){const ds=S.crm.plan.dot||[],t=today();if(S.dot==null){let k=ds.findIndex(d=>t>=d.tu&&t<=d.den);if(k<0)k=ds.findIndex(d=>d.tu>t);S.dot=k<0?ds.length-1:k}return ds[S.dot]}
-function renderBudget(){if(!can('crm'))return;const p=S.crm.plan,ds=p.dot||[];if(!ds.length)return;const d=curDot(),vn=VN();
+function renderBudget(){if(!can('crm'))return;const W=S.crm.budget||[];$('#nsDotL').textContent=W.length?'Tuần':'Đợt';if(W.length)return renderWeek(W);$('#nsAlert').innerHTML='<div class="warnbar">Chưa đọc được Google Sheet ngân sách tuần, đang hiện kế hoạch theo đợt. Cài Apps Script (bước 4 trong HUONG-DAN) để tự lên ngân sách trong Sheet.</div>';renderDot()}
+function renderWeek(W){const t=today();if(S.wk==null){S.wk=W.findIndex(w=>t>=w.days[0]&&t<=w.days[6]);if(S.wk<0)S.wk=0}const w=W[S.wk];
+  $('#nsDot').innerHTML=W.map((x,i)=>`<option value="${i}" ${i===S.wk?'selected':''}>${esc(x.title)}</option>`).join('');
+  const P=w.rows.reduce((a,r)=>a.map((v,i)=>v+(r.plan[i]||0)),[0,0,0,0,0,0,0]),A=w.actual,past=w.days.map(d=>d<=t),plan=P.reduce((a,b)=>a+b,0),act=A.reduce((a,b)=>a+b,0),planToDate=P.reduce((a,v,i)=>a+(past[i]?v:0),0);
+  $('#nsTitle').textContent=`${w.title}: phân bổ ${vndShort(plan)}, đã chạy ${vndShort(act)}`;
+  $('#nsSub').textContent=`${fmtDate(w.days[0])} → ${fmtDate(w.days[6])} · ${w.rows.length} camp · ${t<w.days[0]?'tuần chưa bắt đầu':t>w.days[6]?'tuần đã xong':'đang trong tuần'}`;
+  const K=[['Tổng phân bổ',vndShort(plan)],['Thực tế chạy',vndShort(act)],['Kế hoạch tới hôm nay',vndShort(planToDate)],['Chênh so kế hoạch',planToDate?(act>=planToDate?'+':'−')+vndShort(Math.abs(act-planToDate)):'–'],['Còn lại trong tuần',vndShort(Math.max(0,plan-act))]];
+  $('#nsKpi').innerHTML=K.map(([k,v])=>`<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  const warn=[];for(const r of w.rows){const a=r.actual.reduce((x,y)=>x+y,0);if(!r.cids.length)warn.push(`<b>${esc(r.name)}</b>: chưa khớp camp nào trên Meta – thêm ID camp hoặc mã video vào ô tên.`);else if(/tắt|tat/i.test(r.status)&&r.actual.some((v,i)=>v>0&&r.plan[i]===0))warn.push(`<b>${esc(r.name)}</b> ghi “Tắt” nhưng vẫn tiêu ${vndShort(a)} – kiểm tra lại trên Ads Manager.`)}
+  $('#nsAlert').innerHTML=warn.length?`<div class="warnbar">${warn.join('<br>')}</div>`:'';
+  $('#nsTblT').textContent='Kế hoạch và thực tế từng ngày';
+  const DN=['Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7','CN'];
+  const cell=(p,a,i,note)=>{const ok=past[i];let c='';if(ok&&p&&a>p*1.2)c='dn';else if(ok&&p&&a<p*.7)c='c-w';else if(ok&&!p&&a)c='dn';
+    return`${p?`<b>${vndShort(p)}</b>`:'<span class="muted">–</span>'}${ok?`<br><span class="small ${c==='c-w'?'':c}" style="${c==='c-w'?'color:var(--warn)':''}">${a?vndShort(a):'0'}</span>`:''}${note?`<br><span class="muted small">${esc(note)}</span>`:''}`};
+  const st=s=>`<span class="chip ${/tắt|tat/i.test(s)?'mute':/chạy|chay/i.test(s)?'c-g':'c-w'}">${esc(s||'–')}</span>`;
+  $('#nsTable').innerHTML=`<thead><tr><th>Tên camp</th><th>Trạng thái</th>${DN.map((d,i)=>`<th class="n">${d}<br><span class="muted">${fmtShort(w.days[i])}</span></th>`).join('')}<th class="n">Tổng</th></tr></thead><tbody>`+
+    w.rows.map(r=>`<tr><td><b>${esc(r.name)}</b><br><span class="muted small">${esc([r.dang,r.hinhthuc].filter(Boolean).join(' · '))}${r.match?' · khớp theo '+esc(r.match):' · <span style="color:var(--warn)">chưa khớp camp</span>'}</span>${r.link?`<br><a class="small" href="${esc(r.link)}" target="_blank" rel="noopener">Xem bài</a>`:''}</td><td>${st(r.status)}</td>${r.plan.map((p,i)=>`<td class="n">${cell(p,r.actual[i],i,r.notes?.[i])}</td>`).join('')}<td class="n"><b>${vndShort(r.plan.reduce((a,b)=>a+b,0))}</b><br><span class="small">${vndShort(r.actual.reduce((a,b)=>a+b,0))}</span></td></tr>`).join('')+
+    `<tr class="tot"><td colspan="2">TỔNG (kế hoạch)</td>${P.map(v=>`<td class="n">${vndShort(v)}</td>`).join('')}<td class="n">${vndShort(plan)}</td></tr>`+
+    `<tr class="day"><td colspan="2">THỰC TẾ CHẠY</td>${A.map((v,i)=>`<td class="n">${past[i]?vndShort(v):'–'}</td>`).join('')}<td class="n">${vndShort(act)}</td></tr></tbody>`;
+  $('#nsNote').textContent='Mỗi ô: số in đậm là kế hoạch, số nhỏ bên dưới là chi thật trên Meta (đỏ: vượt kế hoạch trên 20% hoặc chi khi không có kế hoạch; cam: dưới 70%). Số tuần này cập nhật mỗi 2 giờ.'}
+function renderDot(){const p=S.crm.plan,ds=p.dot||[];if(!ds.length)return;const d=curDot(),vn=VN();$('#nsTblT').textContent='Kế hoạch theo video trong đợt';$('#nsNote').textContent='Đã chi lấy theo mã video ở đầu tên quảng cáo. Cột “Gợi ý” lấy từ chấm điểm ở tab Video.';
   $('#nsDot').innerHTML=ds.map((x,i)=>`<option value="${i}" ${i===S.dot?'selected':''}>${esc(x.ten)}</option>`).join('');
   const{camps,rows}=scope(),R=rows.filter(r=>r.d>=d.tu&&r.d<=d.den),planned=d.dong.reduce((x,l)=>x+l.ngay*l.ngan_sach_ngay,0),spent=R.reduce((x,r)=>x+r.spend,0);
   const nDays=Math.round((new Date(d.den)-new Date(d.tu))/864e5)+1,t=today(),gone=t<d.tu?0:t>d.den?nDays:Math.round((new Date(t)-new Date(d.tu))/864e5)+1,proj=gone?spent/gone*nDays:0;
@@ -533,7 +556,7 @@ function renderBudget(){if(!can('crm'))return;const p=S.crm.plan,ds=p.dot||[];if
   tbl('#nsTable',[['Video'],['Việc'],['Thời gian'],['/ngày','n'],['Dự trù','n'],['Đã chi','n'],['SĐT','n'],['Gợi ý']],
     d.dong.map(l=>{const v=vn[l.ma],tot=l.ngay*l.ngan_sach_ngay,s=R.filter(r=>r.vid===l.ma&&r.d>=l.tu&&r.d<=l.den).reduce((x,r)=>x+r.spend,0),o=byV[l.ma],g=o?verdict(o):null;
       return[`<b>${esc(l.ma==='THANG'?'—':l.ma)}</b><br><span class="muted small">${esc(v?.ten||l.ten||'')}</span>`,esc(l.viec||''),`${fmtShort(l.tu)} → ${fmtShort(l.den)}<br><span class="muted small">${l.ngay} ngày</span>`,vndShort(l.ngan_sach_ngay),vndShort(tot),`${vndShort(s)} <span class="muted small">(${pct(dv(s,tot))})</span>`,o?num(o.sdt):'–',g?`<span class="chip ${g[1]}">${esc(g[0])}</span>`:'<span class="chip mute">Chưa chạy</span>']}))}
-$('#nsDot').onchange=e=>{S.dot=+e.target.value;renderBudget()};
+$('#nsDot').onchange=e=>{if((S.crm.budget||[]).length)S.wk=+e.target.value;else S.dot=+e.target.value;renderBudget()};
 
 // ================= NHẬP KHÁCH (người điền) =================
 const TYPES=['Vườn cao su','Trại cây giống','Đại lý vật tư','Vườn sầu riêng, cà phê','Khác'],REASONS=['Chê giá cao','Đã có mối quen','Chưa tới mùa ươm','Không nghe máy','Mua số lượng quá ít','Khác'];

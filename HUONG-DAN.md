@@ -10,6 +10,8 @@ Làm lần lượt. Kẹt bước nào thì mở Claude Code trong thư mục n�
    - Tiện ích mở rộng → Apps Script → dán toàn bộ `templates/apps-script.gs` → đổi dòng `KEY` thành chuỗi bí mật dài → Lưu.
    - Triển khai → Tùy chọn triển khai mới → Ứng dụng web → Thực thi: **Tôi** → Ai có quyền: **Bất kỳ ai** → Triển khai → cho phép → copy **URL ứng dụng web**.
    - Sheet KHÔNG cần công bố lên web, không cần chia sẻ cho ai.
+   - **Ngân sách tuần**: dùng luôn Google Sheet ngân sách chị đang có (mỗi tuần một khối “TUẦN : 30/11 - 6/12” … “THỰC TẾ CHẠY”), dán Apps Script vào CHÍNH sheet đó. Script tự tạo thêm trang `Khách hàng`, không đụng trang ngân sách. Chưa có sheet thì nhập `templates/ngan-sach-mau.csv`.
+   - Trong ô Tên camp, xuống dòng ghi **ID camp** (dãy số trong Ads Manager) hoặc mã video (V06, CD10) để web khớp đúng camp. Web tự điền dòng THỰC TẾ CHẠY mỗi 2 giờ.
 5. **Dán bí mật vào GitHub** (không dán vào chat): repo → Settings → Secrets and variables → Actions → New repository secret:
    - `META_TOKEN` = mã ở bước 3
    - `WEB_PASSWORD` = mật khẩu chủ trang (đăng nhập: để trống tên hoặc gõ `admin`)
@@ -27,7 +29,7 @@ Làm lần lượt. Kẹt bước nào thì mở Claude Code trong thư mục n�
 Mỗi quảng cáo trên Meta đặt tên **bắt đầu bằng mã video**, ví dụ `V06 | 50 mẫu thử | Tin nhắn`. Mã video xem trong `config/videos.json` (V06 = 50 mẫu thử, V07 = 3 lỗi túi bầu, V08 = giá mỗi cái túi, V09 = cao su bầu ươm, V10 = xưởng Củ Chi). Không có mã thì web không biết quảng cáo thuộc video nào.
 
 ## Sửa ngân sách hoặc thêm video mới
-Repo để công khai (GitHub Pages miễn phí), nên ngân sách và nhận xét video KHÔNG nằm trong repo mà nằm trong Secrets `PLAN_JSON`, `VIDEOS_JSON`. Muốn sửa: mở Claude, gửi file `config/plan.json` / `config/videos.json` trong bản zip, nói cần đổi gì – Claude sửa và cài lại Secret. Hoặc tự dán nội dung mới vào Secret đó (Settings → Secrets and variables → Actions → bấm vào tên → Update).
+**Ngân sách hằng tuần: sửa thẳng trong Google Sheet** (bước 4) – web tự đọc lại. Mục tiêu (giá/SĐT, tỷ lệ chốt) và danh mục + nhận xét video nằm trong Secrets `PLAN_JSON`, `VIDEOS_JSON`. Muốn sửa 2 cái này: mở Claude, gửi file `config/plan.json` / `config/videos.json` trong bản zip, nói cần đổi gì – Claude sửa và cài lại Secret. Hoặc tự dán nội dung mới vào Secret đó (Settings → Secrets and variables → Actions → bấm vào tên → Update).
 
 ## Lưu ý bảo mật
 - Số liệu quảng cáo, khách hàng, ngân sách đều đã mã hoá; người ngoài xem repo chỉ thấy code.

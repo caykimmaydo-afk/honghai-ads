@@ -1,0 +1,10 @@
+TUẦN : 30/11 - 6/12
+Tên Camp,Nội dung,Link,Dạng,Mục tiêu,,,Thứ 2,Thứ 3,Thứ 4,Thứ 5,Thứ 6,Thứ 7,CN
+,,,,Hình thức,Trạng thái,Tổng chi phí
+"V06 | 50 mẫu thử
+(dán ID camp vào đây)",Thử 50 mẫu bầu ươm 0 đồng,,Video,Tin nhắn,Đang chạy,=SUM(H4:N4),,,150000,150000,150000,150000,
+"V07 | 3 lỗi túi bầu
+(dán ID camp vào đây)",Cây chết rễ dù chăm kỹ?,,Video,Tin nhắn,Đang chạy,=SUM(H5:N5),,,150000,150000,150000,150000,
+TỔNG,,,,,,=SUM(G4:G5),=SUM(H4:H5),=SUM(I4:I5),=SUM(J4:J5),=SUM(K4:K5),=SUM(L4:L5),=SUM(M4:M5),=SUM(N4:N5)
+TỔNG PHÂN BỔ NGÂN SÁCH,,,,,,,=G6
+THỰC TẾ CHẠY,,,,,,,(web tự điền)
